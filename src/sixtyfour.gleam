@@ -5,11 +5,10 @@
 //// still in the bag (all own chips minus the pot). A coin is worth a number of victory
 //// points that falls from round to round; an explosion means "points or coins, not both".
 ////
-//// It leans on two things the reference simulator did at commit 9e15f80:
-////  - the flask may send back the very bomb that would make the pot explode;
+//// It benefits from two simulator bugs present at commit 9e15f80 (see README):
+////  - the flask is offered for the very bomb that makes the pot explode;
 ////  - in round 9 an exploded pot still scores its points and its coins / 5.
-//// If either is changed, the search still works but the numbers in default_params()
-//// should be tuned again.
+//// When they are fixed, stop_value() and default_params() must be redone.
 
 import gleam/dict
 import gleam/float

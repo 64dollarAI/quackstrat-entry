@@ -16,14 +16,14 @@ Copy `src/sixtyfour.gleam` into the simulator's `src/` folder and use `sixtyfour
 - **Rubies:** droplets; from round 7 an empty flask is refilled first.
 - **Crow Skull:** takes the most valuable chip offered that is not a bomb. **Mandrake:** sends a bomb back while there is something left to draw.
 
-## What it relies on
+## Two simulator bugs it benefits from
 
-Two behaviours of the reference simulator at commit `9e15f80`:
+At commit `9e15f80` the reference simulator differs from the board game in two places, and this strategy gains from both. I count them as bugs and expect them to be fixed:
 
-1. The flask is offered for the bomb that would make the pot explode, so it works as one saved explosion.
-2. In round 9 an exploded pot still gets its victory points and its coins divided by five, so the strategy draws to the end in the last round.
+1. **Flask on the exploding bomb.** In the board game the flask may not be used on the chip that makes the pot explode. The simulator offers it there, so the flask works as one saved explosion.
+2. **Round 9 after an explosion.** In the board game an exploded pot gives points or coins, not both. In the simulator's last round it gets its victory points and also its coins divided by five, so this strategy draws to the end in round 9.
 
-If either changes, the code still runs, but the numbers in `default_params()` should be tuned again.
+The first version of this README called these "behaviours it relies on", which was too soft. When they are fixed the code still runs, because the search only uses what the simulator reports, but the numbers in `default_params()` and the round 9 rule in `stop_value` need to be redone. I will do that and push an update.
 
 ## Tested
 
