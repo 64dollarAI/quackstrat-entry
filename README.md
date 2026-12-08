@@ -1,4 +1,4 @@
-# The 64 Dollar AI: a Quackstrat entry
+# The 64 Dollar AI: a Quackstrat entry (version 2)
 
 A strategy for [Quackstrat](https://quackstrat.ryft.uk/), the programming competition around the board game Quacks of Quedlinburg.
 
@@ -6,36 +6,57 @@ A strategy for [Quackstrat](https://quackstrat.ryft.uk/), the programming compet
 
 ## Use
 
-Copy `src/sixtyfour.gleam` into the simulator's `src/` folder and use `sixtyfour.sixtyfour()` as a player. It needs nothing beyond the simulator's own dependencies and keeps no memory (the store is passed through unchanged).
+Copy `src/sixtyfour.gleam` into the simulator's `src/` folder and use `sixtyfour.sixtyfour()` as a player. It needs nothing beyond the simulator's own dependencies. Its memory is one digit (see "Rule detection").
+
+## Why there is a version 2
+
+Version 1 (commit `f7a478e`) won mostly because of two simulator bugs. When I changed a copy of the simulator to the board game rules, it fell from 43 to 33 points and was no better than the simple opponents I had written to test it. Version 2 is built to be good under the board game rules and to lose nothing under today's simulator.
+
+## Three places where the simulator differs from the board game
+
+At commit `9e15f80`, reported to the organiser on 8 December 2026:
+
+1. **Flask on the exploding bomb** (`quackstrat.gleam` line 355). The flask is offered for every bomb, also the one that makes the pot explode. In the board game it may only send back a bomb that did not.
+2. **Round 9 after an explosion** (line 253). An exploded pot gets its victory points and also its coins divided by five. In the board game it gets one of the two.
+3. **Rubies at the end** (lines 249 and 253). The final scoring takes the ruby of the last board space (0 or 1), not the player's rubies, so saved rubies never score.
+
+Smaller: a toadstool placed through a crow skull gets no pumpkin bonus (`player.gleam` line 184).
 
 ## How it plays
 
-- **Drawing:** the chips still in the bag are known (everything owned minus the pot). Each decision compares stopping now with the expected value of drawing, searched three draws deep. A coin is worth a number of victory points that falls from 1.6 in round 1 to 0.2 in round 8; after an explosion only the better of points and coins counts.
-- **Flask:** used when sending the bomb back is worth more than keeping it, which in practice is the bomb that would make the pot explode.
-- **Buying:** the pair of two different chips with the highest total worth for the coins at hand. Worth is the chip's value plus a small bonus per kind; Hawk Moths (up to two) and Ghost's Breath (up to three) are worth more the more rounds are left. Nothing is bought in round 9.
+- **Drawing:** the chips still in the bag are known (everything owned minus the pot). Each decision compares stopping now with the expected value of drawing, searched three draws deep. The search knows the flask (also for a bomb that does not explode the pot), the mandrake sending a bomb back, toadstools after pumpkins, the ruby for a spider among the last two chips, and the bonuses for ghosts and moths.
+- **Rule detection:** the strategy starts with the board game rules. If the simulator asks about the flask while the pot has exploded, it knows difference 1 is in force, stores a `1` and from then on keeps the flask for the explosion. If it explodes with a full flask and is not asked, it stores a `2`. Round 9 cannot be seen before the game is over, so the flask observation is taken as the sign for difference 2 as well. That is an assumption, and it is wrong if only one of the two gets fixed (see the second table).
+- **Buying:** the pair of two different chips with the highest total worth for the coins at hand. Worth is the chip's value plus a small bonus per kind. Ghost's Breath (up to three) is worth more the more rounds are left. Hawk Moths are bought in relation to the neighbours: as long as I have at most one more than the neighbour with the most moths in the pot this round, up to four.
 - **Rubies:** droplets; from round 7 an empty flask is refilled first.
 - **Crow Skull:** takes the most valuable chip offered that is not a bomb. **Mandrake:** sends a bomb back while there is something left to draw.
 
-## Two simulator bugs it benefits from
-
-At commit `9e15f80` the reference simulator differs from the board game in two places, and this strategy gains from both. I count them as bugs and expect them to be fixed:
-
-1. **Flask on the exploding bomb.** In the board game the flask may not be used on the chip that makes the pot explode. The simulator offers it there, so the flask works as one saved explosion.
-2. **Round 9 after an explosion.** In the board game an exploded pot gives points or coins, not both. In the simulator's last round it gets its victory points and also its coins divided by five, so this strategy draws to the end in round 9.
-
-The first version of this README called these "behaviours it relies on", which was too soft. When they are fixed the code still runs, because the search only uses what the simulator reports, but the numbers in `default_params()` and the round 9 rule in `stop_value` need to be redone. I will do that and push an update.
-
 ## Tested
 
-Gleam 1.19.2 on Erlang, Linux aarch64, simulator commit `9e15f80`.
+Gleam 1.19.2 on Erlang, Linux aarch64. Rule worlds: "today" is the simulator at `9e15f80`; "board game" is my own copy with differences 1 to 3 changed. Each line is 2,000 games with rotating seats; the figure after ± is the standard error from blocks of 100 games. The five opponents are a careful one, a gambler, a collector and an engine builder, all written by me, and the simulator's example "Explosive Investor"; every trio out of the five is played in turn.
 
-| line-up | games | this entry | others |
+| rule world | line-up | version 1 | version 2 |
 |---|---|---|---|
-| 1 against 3 "Explosive Investor" | 300 | 43.7 points on average, won 299 | 21.8 to 22.2 |
-| 2 against 2 "Explosive Investor" | 300 | 43.8 and 44.4 | 22.5 and 22.8 |
-| against its own first version (2 and 2) | 600 | 39.8 and 40.4 | 38.9 and 38.9 |
+| board game | against the five opponents | 33.3 ± 0.1 points, won 38 % | 40.7 ± 0.2 points, won 70 % |
+| today | against the five opponents | 43.4 ± 0.2 points, won 80 % | 43.1 ± 0.2 points, won 79 % |
+| board game | one version 2 against three of version 1 | 29.7 on average | 36.1 ± 0.2, won 60 % |
+| today | one version 2 against three of version 1 | 37.8 on average | 37.8 ± 0.1, won 27.5 % |
 
-No invalid-decision or memory warnings in these runs. It has only met the example strategy and copies of itself, never a strategy written by somebody else. The parameters were chosen from eight comparisons of 400 games each, where most differences were within the noise.
+So under today's simulator version 2 is level with version 1 (the differences are inside the noise; in a game of four equal players each wins about a quarter). Under the board game rules it is seven points ahead.
+
+The round 9 assumption, version 2 against the five opponents, 2,000 games each:
+
+| rule world | round 9 follows the flask (shipped) | round 9 always as in the board game |
+|---|---|---|
+| today (differences 1 and 2 present) | 43.1 | 41.8 |
+| only the flask difference fixed | 41.6 | 41.5 |
+| only round 9 fixed | 38.2 | 41.2 |
+| board game (both fixed) | 40.7 | 40.7 |
+
+The shipped choice is better when both differences stay and three points worse when only round 9 is fixed. I chose it because I think "both or neither" is more likely, and I compare the simulator's commit every day; if only one is fixed I will switch `round9_follows_flask` and submit again.
+
+In the unchanged simulator: 900 games (against the example strategy and against itself) ran in about one minute on a Raspberry Pi 5 with no invalid-decision or memory warnings.
+
+**What this does not show.** Every opponent here except the example strategy was written by me. I have never met a strategy by somebody else. About forty single-number changes and three changes to the buying rules were tried at 2,000 games each; none moved the result by more than the noise, so the numbers in `default_params()` are reasonable, not optimal. That includes the moth rule relative to the neighbours: it was kept, but its gain over a fixed limit of two moths (40.2 against 39.8) is inside the noise. What the runs do show is that moths matter: buying none, or valuing them lower, costs about 2.7 points. The test simulator and the opponents are not in this repository because the simulator is not mine to publish.
 
 ## Licence
 
